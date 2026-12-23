@@ -1,0 +1,42 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: aifitness-service
+  mvc:
+    async:
+      # The MJPEG video feed is a long-lived streaming response; disable the
+      # default 30s async request timeout so it isn't cut off mid-stream.
+      request-timeout: -1
+  datasource:
+    url: jdbc:mysql://localhost:3306/aifitness_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: Bharath@123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+# Vision / pose-detection module configuration. See VisionProperties.
+vision:
+  camera-device-index: 0
+  frame-width: 640
+  frame-height: 480
+  # Path (classpath: or filesystem) to a pretrained pose-estimation ONNX
+  # model (e.g. a MoveNet Lightning/Thunder export). If the file cannot be
+  # found/loaded, pose estimation is skipped gracefully and the raw webcam
+  # feed (with calorie/time overlay only) is still streamed.
+  pose-model-path: models/movenet-lightning.onnx
+  model-input-size: 192
+  keypoint-confidence-threshold: 0.3
+  motion-threshold: 0.1
+  calories-per-minute: 0.01
+  body-weight-kg: 70
+
+
