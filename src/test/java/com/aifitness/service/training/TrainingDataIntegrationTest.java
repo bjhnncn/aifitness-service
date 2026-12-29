@@ -141,7 +141,7 @@ class TrainingDataIntegrationTest {
         mockMvc.perform(put("/internal/profile")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(profileBody(null)))
+                        .content(profileBody((String) null)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dietPreference").value("VEG"));
 
@@ -162,7 +162,92 @@ class TrainingDataIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void savingAndReadingBackTrainingPreferences() throws Exception {
+        String token = registerAndLogin();
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody(Map.of(
+                                "experienceLevel", "ADVANCED",
+                                "trainingPlace", "HOME",
+                                "sessionMinutes", 90,
+                                "avoidAreas", java.util.List.of("SHOULDER", "KNEE")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.experienceLevel").value("ADVANCED"))
+                .andExpect(jsonPath("$.trainingPlace").value("HOME"))
+                .andExpect(jsonPath("$.sessionMinutes").value(90))
+                .andExpect(jsonPath("$.avoidAreas", hasSize(2)))
+                .andExpect(jsonPath("$.avoidAreas[0]").value("SHOULDER"))
+                .andExpect(jsonPath("$.avoidAreas[1]").value("KNEE"));
+
+        mockMvc.perform(get("/internal/profile")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.experienceLevel").value("ADVANCED"))
+                .andExpect(jsonPath("$.trainingPlace").value("HOME"))
+                .andExpect(jsonPath("$.sessionMinutes").value(90))
+                .andExpect(jsonPath("$.avoidAreas", hasSize(2)));
+    }
+
+    @Test
+    void putProfileWithoutTrainingPreferencesStoresDefaults() throws Exception {
+        String token = registerAndLogin();
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody(Map.of())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.experienceLevel").value("BEGINNER"))
+                .andExpect(jsonPath("$.trainingPlace").value("GYM"))
+                .andExpect(jsonPath("$.sessionMinutes").value(45))
+                .andExpect(jsonPath("$.avoidAreas", hasSize(0)));
+
+        mockMvc.perform(get("/internal/profile")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.experienceLevel").value("BEGINNER"))
+                .andExpect(jsonPath("$.trainingPlace").value("GYM"))
+                .andExpect(jsonPath("$.sessionMinutes").value(45))
+                .andExpect(jsonPath("$.avoidAreas", hasSize(0)));
+    }
+
+    @Test
+    void sessionMinutesOutOfRangeReturns400() throws Exception {
+        String token = registerAndLogin();
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody(Map.of("sessionMinutes", 10))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody(Map.of("sessionMinutes", 200))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unknownAvoidAreaReturns400() throws Exception {
+        String token = registerAndLogin();
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody(Map.of("avoidAreas", java.util.List.of("ELBOW")))))
+                .andExpect(status().isBadRequest());
+    }
+
     private String profileBody(String dietPreference) throws Exception {
+        Map<String, Object> overrides = dietPreference == null ? Map.of() : Map.of("dietPreference", dietPreference);
+        return profileBody(overrides);
+    }
+
+    private String profileBody(Map<String, Object> overrides) throws Exception {
         Map<String, Object> body = new java.util.HashMap<>();
         body.put("heightCm", 175.5);
         body.put("weightKg", 70.0);
@@ -171,9 +256,7 @@ class TrainingDataIntegrationTest {
         body.put("activity", "MODERATE");
         body.put("goal", "MAINTAIN");
         body.put("weeklyWorkoutGoal", 4);
-        if (dietPreference != null) {
-            body.put("dietPreference", dietPreference);
-        }
+        body.putAll(overrides);
         return objectMapper.writeValueAsString(body);
     }
 
@@ -318,6 +401,8 @@ class TrainingDataIntegrationTest {
         return login.token();
     }
 }
+
+
 
 
 

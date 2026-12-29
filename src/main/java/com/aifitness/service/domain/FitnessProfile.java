@@ -1,6 +1,7 @@
 package com.aifitness.service.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -11,6 +12,8 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "fitness_profile")
@@ -47,6 +50,21 @@ public class FitnessProfile {
     @Enumerated(EnumType.STRING)
     @Column(name = "diet_preference", nullable = false, length = 20)
     private DietPreference dietPreference = DietPreference.VEG;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "experience_level", nullable = false, length = 20)
+    private ExperienceLevel experienceLevel = ExperienceLevel.BEGINNER;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "training_place", nullable = false, length = 20)
+    private TrainingPlace trainingPlace = TrainingPlace.GYM;
+
+    @Column(name = "session_minutes", nullable = false)
+    private Integer sessionMinutes = 45;
+
+    @Convert(converter = AvoidAreaListConverter.class)
+    @Column(name = "avoid_areas", nullable = false, length = 100)
+    private List<AvoidArea> avoidAreas = new ArrayList<>();
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -129,6 +147,38 @@ public class FitnessProfile {
         this.dietPreference = dietPreference;
     }
 
+    public ExperienceLevel getExperienceLevel() {
+        return experienceLevel;
+    }
+
+    public void setExperienceLevel(ExperienceLevel experienceLevel) {
+        this.experienceLevel = experienceLevel;
+    }
+
+    public TrainingPlace getTrainingPlace() {
+        return trainingPlace;
+    }
+
+    public void setTrainingPlace(TrainingPlace trainingPlace) {
+        this.trainingPlace = trainingPlace;
+    }
+
+    public Integer getSessionMinutes() {
+        return sessionMinutes;
+    }
+
+    public void setSessionMinutes(Integer sessionMinutes) {
+        this.sessionMinutes = sessionMinutes;
+    }
+
+    public List<AvoidArea> getAvoidAreas() {
+        return avoidAreas;
+    }
+
+    public void setAvoidAreas(List<AvoidArea> avoidAreas) {
+        this.avoidAreas = avoidAreas;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
     }
@@ -137,6 +187,9 @@ public class FitnessProfile {
         this.updatedAt = updatedAt;
     }
 }
+
+
+
 
 
 
