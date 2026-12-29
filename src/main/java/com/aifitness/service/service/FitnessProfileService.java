@@ -1,5 +1,6 @@
 package com.aifitness.service.service;
 
+import com.aifitness.service.domain.DietPreference;
 import com.aifitness.service.domain.FitnessProfile;
 import com.aifitness.service.dto.training.ProfileRequest;
 import com.aifitness.service.dto.training.ProfileResponse;
@@ -35,6 +36,7 @@ public class FitnessProfileService {
         profile.setActivity(request.activity());
         profile.setGoal(request.goal());
         profile.setWeeklyWorkoutGoal(request.weeklyWorkoutGoal());
+        profile.setDietPreference(request.dietPreference() == null ? DietPreference.VEG : request.dietPreference());
         profile = fitnessProfileRepository.save(profile);
         return toResponse(profile);
     }
@@ -47,7 +49,10 @@ public class FitnessProfileService {
                 profile.getSex(),
                 profile.getActivity(),
                 profile.getGoal(),
-                profile.getWeeklyWorkoutGoal());
+                profile.getWeeklyWorkoutGoal(),
+                profile.getDietPreference());
     }
 }
+
+
 

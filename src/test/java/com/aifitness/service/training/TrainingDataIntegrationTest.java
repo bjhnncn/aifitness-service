@@ -116,6 +116,68 @@ class TrainingDataIntegrationTest {
     }
 
     @Test
+    void savingEachDietPreferenceValueAndReadingItBack() throws Exception {
+        String token = registerAndLogin();
+
+        for (String dietPreference : new String[] {"VEG", "EGG", "NONVEG"}) {
+            mockMvc.perform(put("/internal/profile")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(profileBody(dietPreference)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.dietPreference").value(dietPreference));
+
+            mockMvc.perform(get("/internal/profile")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.dietPreference").value(dietPreference));
+        }
+    }
+
+    @Test
+    void putProfileWithoutDietPreferenceDefaultsToVeg() throws Exception {
+        String token = registerAndLogin();
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody(null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dietPreference").value("VEG"));
+
+        mockMvc.perform(get("/internal/profile")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dietPreference").value("VEG"));
+    }
+
+    @Test
+    void putProfileWithInvalidDietPreferenceReturns400() throws Exception {
+        String token = registerAndLogin();
+
+        mockMvc.perform(put("/internal/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(profileBody("VEGAN")))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String profileBody(String dietPreference) throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("heightCm", 175.5);
+        body.put("weightKg", 70.0);
+        body.put("age", 28);
+        body.put("sex", "MALE");
+        body.put("activity", "MODERATE");
+        body.put("goal", "MAINTAIN");
+        body.put("weeklyWorkoutGoal", 4);
+        if (dietPreference != null) {
+            body.put("dietPreference", dietPreference);
+        }
+        return objectMapper.writeValueAsString(body);
+    }
+
+    @Test
     void upsertingBodyWeightTwiceOnSameDateKeepsOneRow() throws Exception {
         String token = registerAndLogin();
         LocalDate date = LocalDate.now();
@@ -256,4 +318,6 @@ class TrainingDataIntegrationTest {
         return login.token();
     }
 }
+
+
 

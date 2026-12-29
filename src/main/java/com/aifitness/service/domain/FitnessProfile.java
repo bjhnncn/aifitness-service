@@ -44,6 +44,10 @@ public class FitnessProfile {
     @Column(name = "weekly_workout_goal", nullable = false)
     private Integer weeklyWorkoutGoal;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "diet_preference", nullable = false, length = 20)
+    private DietPreference dietPreference = DietPreference.VEG;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -117,6 +121,14 @@ public class FitnessProfile {
         this.weeklyWorkoutGoal = weeklyWorkoutGoal;
     }
 
+    public DietPreference getDietPreference() {
+        return dietPreference;
+    }
+
+    public void setDietPreference(DietPreference dietPreference) {
+        this.dietPreference = dietPreference;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
     }
@@ -125,4 +137,6 @@ public class FitnessProfile {
         this.updatedAt = updatedAt;
     }
 }
+
+
 

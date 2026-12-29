@@ -1,6 +1,7 @@
 package com.aifitness.service.dto.training;
 
 import com.aifitness.service.domain.ActivityLevel;
+import com.aifitness.service.domain.DietPreference;
 import com.aifitness.service.domain.Goal;
 import com.aifitness.service.domain.Sex;
 import jakarta.validation.constraints.DecimalMax;
@@ -18,6 +19,8 @@ public record ProfileRequest(
         @NotNull Sex sex,
         @NotNull ActivityLevel activity,
         @NotNull Goal goal,
-        @NotNull @Min(1) @Max(14) Integer weeklyWorkoutGoal) {
+        @NotNull @Min(1) @Max(14) Integer weeklyWorkoutGoal,
+        DietPreference dietPreference) {
 }
+
 
