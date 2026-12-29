@@ -11,11 +11,10 @@ import com.aifitness.service.exception.EmailAlreadyExistsException;
 import com.aifitness.service.exception.EmailNotFoundException;
 import com.aifitness.service.exception.InvalidCredentialsException;
 import com.aifitness.service.repository.UserRepository;
+import com.aifitness.service.security.JwtService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.UUID;
 
 @Service
 @Transactional
@@ -23,10 +22,12 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     public RegisterResponse register(RegisterRequest request) {
@@ -49,8 +50,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new InvalidCredentialsException();
         }
-        // A simple opaque per-login session token is enough for now; no JWT/OAuth.
-        String token = UUID.randomUUID().toString();
+        String token = jwtService.generateToken(user.getId());
         return new LoginResponse(token, user.getUsername());
     }
 

@@ -11,6 +11,13 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: false
+  flyway:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-only-jwt-secret-key-at-least-32-bytes-long-for-hs256
+    expiration-minutes: 1440
 
 vision:
   pose-model-path: models/does-not-exist.onnx

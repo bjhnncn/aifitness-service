@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/internal/workouts")
+@RequestMapping("/internal/workout-sessions")
 public class WorkoutController {
 
     private final WorkoutService workoutService;

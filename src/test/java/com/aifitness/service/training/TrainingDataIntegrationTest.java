@@ -1,0 +1,259 @@
+package com.aifitness.service.training;
+
+import com.aifitness.service.dto.auth.LoginResponse;
+import com.aifitness.service.dto.auth.RegisterResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.nio.charset.StandardCharsets;
+import java.security.Key;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class TrainingDataIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Value("${app.jwt.secret}")
+    private String jwtSecret;
+
+    @Test
+    void createAndListWorkout() throws Exception {
+        String token = registerAndLogin();
+        LocalDate date = LocalDate.now();
+
+        long workoutId = createSampleWorkout(token, date);
+
+        mockMvc.perform(get("/internal/workouts")
+                        .header("Authorization", "Bearer " + token)
+                        .param("from", date.toString())
+                        .param("to", date.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(workoutId))
+                .andExpect(jsonPath("$[0].entries", hasSize(1)));
+    }
+
+    @Test
+    void userBCannotReadOrDeleteUserAWorkout() throws Exception {
+        String tokenA = registerAndLogin();
+        String tokenB = registerAndLogin();
+        LocalDate date = LocalDate.now();
+
+        long workoutId = createSampleWorkout(tokenA, date);
+
+        // B's own range listing must not contain A's workout.
+        mockMvc.perform(get("/internal/workouts")
+                        .header("Authorization", "Bearer " + tokenB)
+                        .param("from", date.toString())
+                        .param("to", date.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // B deleting A's workout id returns 404, not 403.
+        mockMvc.perform(delete("/internal/workouts/" + workoutId)
+                        .header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void expiredTokenIsRejected() throws Exception {
+        Key key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        Instant now = Instant.now();
+        String expiredToken = Jwts.builder()
+                .setSubject("1")
+                .setIssuedAt(Date.from(now.minus(2, ChronoUnit.DAYS)))
+                .setExpiration(Date.from(now.minus(1, ChronoUnit.DAYS)))
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
+
+        mockMvc.perform(get("/internal/workouts")
+                        .header("Authorization", "Bearer " + expiredToken)
+                        .param("from", LocalDate.now().toString())
+                        .param("to", LocalDate.now().toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void missingTokenIsRejected() throws Exception {
+        mockMvc.perform(get("/internal/workouts")
+                        .param("from", LocalDate.now().toString())
+                        .param("to", LocalDate.now().toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void upsertingBodyWeightTwiceOnSameDateKeepsOneRow() throws Exception {
+        String token = registerAndLogin();
+        LocalDate date = LocalDate.now();
+
+        mockMvc.perform(put("/internal/body-weights")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("date", date.toString(), "weightKg", 70.0))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/internal/body-weights")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("date", date.toString(), "weightKg", 71.5))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/internal/body-weights")
+                        .header("Authorization", "Bearer " + token)
+                        .param("from", date.toString())
+                        .param("to", date.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].weightKg").value(71.5));
+    }
+
+    @Test
+    void cascadeDeleteRemovesEntriesAndSets() throws Exception {
+        String token = registerAndLogin();
+        LocalDate date = LocalDate.now();
+        long workoutId = createSampleWorkout(token, date);
+
+        Long entryId = ((Number) entityManager
+                .createNativeQuery("SELECT id FROM workout_entry WHERE workout_id = :wid")
+                .setParameter("wid", workoutId)
+                .getSingleResult()).longValue();
+
+        long setCountBefore = ((Number) entityManager
+                .createNativeQuery("SELECT COUNT(*) FROM workout_set WHERE entry_id = :eid")
+                .setParameter("eid", entryId)
+                .getSingleResult()).longValue();
+        assertThat(setCountBefore).isEqualTo(1);
+
+        mockMvc.perform(delete("/internal/workouts/" + workoutId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        entityManager.clear();
+
+        long entryCountAfter = ((Number) entityManager
+                .createNativeQuery("SELECT COUNT(*) FROM workout_entry WHERE workout_id = :wid")
+                .setParameter("wid", workoutId)
+                .getSingleResult()).longValue();
+        long setCountAfter = ((Number) entityManager
+                .createNativeQuery("SELECT COUNT(*) FROM workout_set WHERE entry_id = :eid")
+                .setParameter("eid", entryId)
+                .getSingleResult()).longValue();
+
+        assertThat(entryCountAfter).isZero();
+        assertThat(setCountAfter).isZero();
+    }
+
+    @Test
+    void invalidSetReturns400() throws Exception {
+        String token = registerAndLogin();
+        String body = """
+                {
+                  "date": "%s",
+                  "entries": [
+                    {
+                      "exerciseName": "Bench Press",
+                      "muscleGroup": "CHEST",
+                      "kind": "STRENGTH",
+                      "sets": [{"reps": 999, "weightKg": 60}]
+                    }
+                  ]
+                }
+                """.formatted(LocalDate.now());
+
+        mockMvc.perform(post("/internal/workouts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    private long createSampleWorkout(String token, LocalDate date) throws Exception {
+        String body = """
+                {
+                  "date": "%s",
+                  "title": "Push day",
+                  "durationMinutes": 45,
+                  "rpe": 7,
+                  "notes": "Felt good",
+                  "entries": [
+                    {
+                      "exerciseName": "Bench Press",
+                      "muscleGroup": "CHEST",
+                      "kind": "STRENGTH",
+                      "sets": [{"reps": 8, "weightKg": 60}]
+                    }
+                  ]
+                }
+                """.formatted(date);
+
+        String response = mockMvc.perform(post("/internal/workouts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        return ((Number) objectMapper.readTree(response).get("id").numberValue()).longValue();
+    }
+
+    private String registerAndLogin() throws Exception {
+        String email = "user-" + UUID.randomUUID() + "@example.com";
+        String registerBody = objectMapper.writeValueAsString(Map.of(
+                "username", "Test User",
+                "email", email,
+                "phone", "1234567890",
+                "password", "Password123"));
+
+        String registerResponse = mockMvc.perform(post("/internal/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        objectMapper.readValue(registerResponse, RegisterResponse.class);
+
+        String loginBody = objectMapper.writeValueAsString(Map.of("email", email, "password", "Password123"));
+        String loginResponse = mockMvc.perform(post("/internal/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        LoginResponse login = objectMapper.readValue(loginResponse, LoginResponse.class);
+        return login.token();
+    }
+}
+

@@ -22,6 +22,20 @@ spring:
       hibernate:
         format_sql: true
     open-in-view: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+
+# JWT used to authenticate /internal training-data endpoints. ALWAYS set the
+# JWT_SECRET environment variable in any real deployment; the fallback below
+# is only so local development works out of the box and must never be relied
+# on in staging/production.
+app:
+  jwt:
+    secret: ${JWT_SECRET:please-override-this-dev-only-jwt-secret-with-a-long-random-value-via-the-JWT_SECRET-env-var}
+    expiration-minutes: 1440
 
 # Vision / pose-detection module configuration. See VisionProperties.
 vision:
